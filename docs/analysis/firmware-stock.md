@@ -13,8 +13,8 @@ not seed from an entry point. Addresses below are Cortex-M code addresses (`0x00
 | Address | Role |
 | --- | --- |
 | `0x000000D8` | Reset vector. Calls the stub at `0x0AB0` (`bx lr`), then jumps to `0x00C0`. |
-| `0x000000C0` | Startup: loads SP = `0x200008F8`, calls runtime init at `0x0148`, then jumps to `main` at `0x1E68`. |
-| `0x00000148` | Runtime init: copies the init data from the flash table at `0x344C` and clears BSS; returns to the startup stub. |
+| `0x000000C0` | Startup: loads SP = `0x200008F8`, calls runtime init at `0x0148` (which then branches to `main` via the stub at `0x00C8`). |
+| `0x00000148` | Runtime init: runs the init function-pointer table at `0x344C` (data copy + BSS clear), then calls `0x00C8` which loads `0x1E69` and branches to `main` at `0x1E68`. |
 | `0x00001E68` | `main`: sets awake flag `*0x20000020 = 1`, calls `0x0B08` (system init), `0x1718` (UI state init), display all-on self-test `0x25C4(0,0,0x4000)`, sets display timer `*0x200000D4 = 1500`, then loops forever. |
 
 Main loop body (`0x1E68..0x1EA8`), in order each iteration:
