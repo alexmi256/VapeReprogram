@@ -204,6 +204,10 @@ four coil gate outputs are forced high continuously while the slide switch is in
 position by a small main-loop hook, with the stock PWM ISR neutralised and stock output-clear
 stores NOPed. Use this one if the display/battery indicator should keep working like stock.
 
+[`firmware/bench_test/`](firmware/bench_test/) is a temporary mailbox-controlled test firmware
+(display bit walking, per-output driving, raw GPIO/ADC readback over SWD) used to confirm the
+display and output mappings now recorded in `docs/analysis/`.
+
 ---
 
 ## Additional Photos
