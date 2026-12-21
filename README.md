@@ -1,16 +1,46 @@
 # VapeReprogram — Salvaged `FDY011-V1.0R` (`Cmsemicon CMS32F0301`)
 
-Hardware reverse-engineering and reprogramming notes for a salvaged vape PCB marked **`FDY011-V1.0R`** powered by a **Cmsemicon CMS32F0301** (ARM Cortex-M0+) microcontroller.
+Hardware reverse-engineering and reprogramming notes for a salvaged vape PCB marked **`FDY011-V1.0R`** (`2024/7/15`, `E090`) taken from a **MOFO × UWELL VISCORE Re fuel** dual-chamber disposable vape, powered by a **Cmsemicon CMS32F0301QN32** (ARM Cortex-M0+) microcontroller.
 
 ## Status
 
 - **SWD access:** **Unlocked & readable** (no Readout Protection enabled)
 - **Full stock firmware backed up:** 64 KB main flash (`13,664` bytes used, `50.7 KB` blank `0xFF`)
-- **Next milestone:** Map PCB GPIOs/peripherals and set up custom firmware build + flash workflow
+- **Next milestone:** Trace exact MCU GPIO assignments (7-pin LED matrix, slide switch, puff sensor `SE`, and `O1`–`O4` heater drivers) and set up a custom firmware build + flash workflow
 
 ---
 
-## Hardware & Wiring
+## Board Overview & Components
+
+| Component | Visible Marking | Package | Qty | Role / Notes |
+|---|---|---|---|---|
+| **Microcontroller** | `CMS32F0301` / `241201A` | QFN-32 (5×5 mm) | 1 | **Cmsemicon `CMS32F0301QN32`** (ARM Cortex-M0+ r0p1, up to 64 MHz, 64 KB Flash, 8 KB SRAM, 1 KB Data Flash) |
+| **Battery Charger IC** | `ETA609x` / `B408C` *(approx.)* | 10-pin MSOP/DFN | 1 | ETA Solutions `ETA6098`/`ETA6096`-class switching Li-ion battery charger paired with an external shielded power inductor near USB-C |
+| **Heater Power MOSFETs** | `R1` | SOT-23 | 4 | High-side P-channel MOSFETs (`CJ3401`/`AO3401`-class) switching heater outputs `O1`, `O2`, `O3`, and `O4` |
+| **MOSFET Gate Drivers** | `E23` | SOT-323 / SC-70 | 4 | NPN digital bias-resistor transistors (`DTC143Z`-class), one paired with each `R1` MOSFET to pull its gate low from MCU GPIO |
+| **Aux / Protection SOT-23** | `8K` + `2` | SOT-23 | 1 | Adjacent to USB-C `5V` and decoupling caps (likely a 6.8 V Zener/OVP such as `MMBZ5235B` or supervisor/LDO — exact part TBD via multimeter) |
+| **Segmented LED Display** | *(custom module)* | 7-pin FPC ribbon | 1 | Wired directly to 7 pins of the MCU (charlieplexed matrix): dual 2-digit `%` readouts (battery ⚡ + e-liquid 💧) and 4 rocket mode icons |
+| **Slide Switch** | *(3-position)* | SMD side-actuated | 1 | Power / boost mode selector |
+| **Puff / Airflow Sensor** | *(3-pin mic capsule)* | Wired to `VDD`, `SE`, `GND` | 1 | Capacitive/electret airflow trigger connected to the `SE` test pad |
+| **USB-C Receptacle** | — | SMD | 1 | 5 V charging input (`5V` test pad) |
+
+### PCB Photos
+
+**Front — MCU (`CMS32F0301QN32`), 4× `R1`/`E23` heater stages, `ETA609x` charger, slide switch, and 7-pin display FPC:**
+
+![FDY011-V1.0R PCB front showing CMS32F0301 MCU, MOSFETs, charger IC, and display ribbon](docs/images/pcb_front_components.jpg)
+
+**Back — Silkscreen (`FDY011-V1.0R 2024/7/15 E090`), SWD pads (`SCK`, `DAT`), sensor pads (`VDD`, `SE`, `GND`), power (`BAT+`, `BAT-`, `5V`), and coil outputs (`O1`–`O4`, `G`):**
+
+![FDY011-V1.0R PCB back showing test pads and silkscreen](docs/images/pcb_back_testpads.jpg)
+
+**Assembled Front — Segmented LED display (`%` battery, `%` liquid, 4 rocket icons) and dual atomizer chimneys:**
+
+![Assembled front view with segmented LED display and dual chimneys](docs/images/assembly_front_display_coils.jpg)
+
+---
+
+## SWD Wiring (ST-Link V2)
 
 | ST-Link V2 Pin | PCB `FDY011-V1.0R` Pad | Notes |
 |---|---|---|
@@ -19,6 +49,8 @@ Hardware reverse-engineering and reprogramming notes for a salvaged vape PCB mar
 | `GND` | `GND` / `BAT-` | Common ground |
 | `3.3V` | `VDD` / `BAT+` | Battery disconnected; measured `3.26 V` |
 | `RST` | *(not connected)* | Probed with `reset_config none` |
+
+![ST-Link V2 wired to FDY011-V1.0R SWD pads](docs/images/stlink_v2_wiring_overview.jpg)
 
 ### Important Note: Deep Sleep Wake Window
 
@@ -103,7 +135,7 @@ Extracted from PC-relative `LDR` literal pools and `MOVS`/`LSLS` base-address co
 
 - **Core / NVIC / SCB:** `0xE000E000`, `0xE000E100`, `0xE000E180`, `0xE000E280`, `0xE000ED00`, `0xE000ED1C`
 - **System Control / Clock / Power (`SYSCON`):** `0x50000000` (`0x50000080`, `0x50000100`, `0x500001C0`)
-- **GPIO Ports 0–4:** `0x52000000`, `0x52800000`, `0x53000000`, `0x53800000` (heaviest usage), `0x54000000`
+- **GPIO Ports 0–4:** `0x52000000`, `0x52800000`, `0x53000000`, `0x53800000` (heaviest usage — likely charlieplexed 7-pin LED matrix), `0x54000000`
 - **APB / AHB Peripherals:** `0x46800000`, `0x47800000` (`0x47800500`), `0x4D800000` (`0x4D800080`)
 - **Unlock / Protection Keys Seen:** `0x55AA6699`, `0x55AA55AA`, `0x5A690000`, `0x5A69000A`
 - **Data Flash (`0x00500000`):** No references found in the firmware binary.
@@ -135,6 +167,18 @@ Power-cycle `3.3V` (or wake the board) while the script polls; it halts the core
 
 ---
 
+## Additional Photos
+
+More teardown and enclosure reference images are stored in [`docs/images/`](docs/images/) (EXIF-stripped):
+
+- [`docs/images/stlink_v2_solder_closeup.jpg`](docs/images/stlink_v2_solder_closeup.jpg) — Close-up of SWD jumper solder joints on `VDD`, `GND`, `SCK`, and `DAT`
+- [`docs/images/teardown_back_wired_1.jpg`](docs/images/teardown_back_wired_1.jpg) — Stock teardown wiring (battery leads, 3-wire puff sensor, quad coil leads)
+- [`docs/images/teardown_back_wired_2.jpg`](docs/images/teardown_back_wired_2.jpg) — Alternate angle of original teardown wiring and sensor mount
+- [`docs/images/donor_enclosure_front.jpg`](docs/images/donor_enclosure_front.jpg) — Donor enclosure front (`MOFO × UWELL VISCORE Re fuel`)
+- [`docs/images/donor_enclosure_back.jpg`](docs/images/donor_enclosure_back.jpg) — Donor enclosure back (`Flavorless / Sans saveur`, 20 ml)
+
+---
+
 ## Repository Layout
 
 ```text
@@ -142,6 +186,17 @@ Power-cycle `3.3V` (or wake the board) while the script polls; it halts the core
 ├── README.md
 ├── AGENTS.md
 ├── .gitignore
+├── docs/
+│   └── images/
+│       ├── assembly_front_display_coils.jpg
+│       ├── donor_enclosure_back.jpg
+│       ├── donor_enclosure_front.jpg
+│       ├── pcb_back_testpads.jpg
+│       ├── pcb_front_components.jpg
+│       ├── stlink_v2_solder_closeup.jpg
+│       ├── stlink_v2_wiring_overview.jpg
+│       ├── teardown_back_wired_1.jpg
+│       └── teardown_back_wired_2.jpg
 ├── dumps/
 │   ├── SHA256SUMS.txt
 │   ├── probe_info.txt
