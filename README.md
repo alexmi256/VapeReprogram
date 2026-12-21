@@ -194,9 +194,15 @@ Issue roadmap: [#1 pin map](https://github.com/alexmi256/VapeReprogram/issues/1)
 the stock init (`0xB08`) and then branches to an injected stub at `0x4000`. The stub disables
 interrupts/Timer0, configures `P0.1`, `P0.5`, `P2.5`, `P4.6` as push-pull outputs and drives
 all four high (all `O1..O4` pads at battery voltage relative to `G`), and feeds the watchdog
-forever. No airflow-sensor (`P1.6`) or switch gating remains. See
+forever. No airflow-sensor (`P1.6`), switch, display/UI, sleep or BMS logic remains. See
 [`firmware/always_on/README.md`](firmware/always_on/README.md) for build, verification, and
 the destructive `flash_fmc.py` procedure.
+
+[`firmware/stock_ui_always_on/`](firmware/stock_ui_always_on/) is the stock-preserving variant:
+display/UI, switch, battery/charging, e-liquid and sleep logic are all left intact; only the
+four coil gate outputs are forced high continuously while the slide switch is in an active
+position by a small main-loop hook, with the stock PWM ISR neutralised and stock output-clear
+stores NOPed. Use this one if the display/battery indicator should keep working like stock.
 
 ---
 
