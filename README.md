@@ -188,6 +188,18 @@ Issue roadmap: [#1 pin map](https://github.com/alexmi256/VapeReprogram/issues/1)
 
 ---
 
+## Always-on heater-output firmware
+
+[`firmware/always_on/`](firmware/always_on/) contains a minimal prototype image that reuses
+the stock init (`0xB08`) and then branches to an injected stub at `0x4000`. The stub disables
+interrupts/Timer0, configures `P0.1`, `P0.5`, `P2.5`, `P4.6` as push-pull outputs and drives
+all four high (all `O1..O4` pads at battery voltage relative to `G`), and feeds the watchdog
+forever. No airflow-sensor (`P1.6`) or switch gating remains. See
+[`firmware/always_on/README.md`](firmware/always_on/README.md) for build, verification, and
+the destructive `flash_fmc.py` procedure.
+
+---
+
 ## Additional Photos
 
 More teardown and enclosure reference images are stored in [`docs/images/`](docs/images/) (EXIF-stripped):
