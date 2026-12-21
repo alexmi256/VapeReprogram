@@ -145,12 +145,12 @@ State stored at `*0x200000AA`:
 | `1` | low | high | one detent (direction relative to board silkscreen unknown) |
 | `2` | high | (any; typically low) | other detent; selects the "boost" path in the UI and faster e-liquid accounting |
 
-The state machine defaults to `2` whenever `P2.1` is high. Bench observation (2026-12-21):
-physical **bottommost** position read `P2.1=0, P2.2=1` (state 1); physical **topmost**
-position read `P2.1=1, P2.2=0` (state 2). A static reading with the switch in the middle
-detent still showed `P2.1=0, P2.2=1` in the bench test firmware; stock off/sleep behavior in
-the middle detent should be re-verified with the stock-UI firmware (the stock code requires
-both bits low for state 0).
+The state machine defaults to `2` whenever `P2.1` is high. Bench-confirmed with a live
+switch-state display (`firmware/bench_test` mode 3):
+physical **topmost** position = `P2.1=1, P2.2=0` (stock state 2); physical **middle** =
+`P2.1=0, P2.2=0` (stock state 0, off); physical **bottommost** = `P2.1=0, P2.2=1`
+(stock state 1). Earlier static middle reading was a timing/detent issue; the live display
+resolved it.
 
 ### Puff / airflow sensor input — `P1.6` — high confidence
 
