@@ -6,9 +6,10 @@ Analysis of the stock `FDY011-V1.0R` (`CMS32F0301QN32`, Cortex-M0+ r0p1) firmwar
 
 | Document | Scope |
 | --- | --- |
-| [`pinmap.md`](pinmap.md) | GPIO pin roles recovered from stock firmware, peripheral/register map, observed vs inferred status |
-| [`display.md`](display.md) | 7-pin charlieplex display: 40-LED matrix, shadow-buffer format, 7-segment font, UI icon flags |
+| [`pinmap.md`](pinmap.md) | GPIO pin roles recovered from stock firmware, peripheral/register map, observed vs inferred status, bench-confirmed output/switch mapping |
+| [`display.md`](display.md) | 7-pin charlieplex display: 40-LED matrix, shadow-buffer format, 7-segment font, UI icon flags, bench-confirmed icon/leading-1 mapping |
 | [`firmware-stock.md`](firmware-stock.md) | Boot, main loop, sleep/wake, watchdog, heater PWM, battery/charging and e-liquid accounting |
+| [`software-guide.md`](software-guide.md) | Practical guide for writing new firmware: memory/RAM map, pins, display, toolchain, FMC flashing, WDT/sleep pitfalls, example images, BMS notes |
 | [`bench-plan.md`](bench-plan.md) | Bench checks needed to resolve remaining hardware unknowns |
 | [`bms-spec.md`](bms-spec.md) | Draft BMS / continuous-output state machine and protection thresholds |
 
