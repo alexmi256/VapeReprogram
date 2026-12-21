@@ -1,6 +1,13 @@
 # Bench verification plan (pin map, display, heater outputs)
 
-Everything below is to be done **without a Li-ion cell installed** and with a current-limited
+> **Status (2026-12-21):** output-to-`O1..O4` mapping, display icon/leading-1 mapping, and
+> physical switch positions are completed and recorded in [`pinmap.md`](pinmap.md),
+> [`display.md`](display.md) and [`software-guide.md`](software-guide.md) using
+> `firmware/bench_test`. Still open: charger status pins (`P4.0`/`P1.0`/`P1.3`) with USB
+> toggling, supervision-input hardware purpose, and battery-connected ADC/UVLO validation.
+
+Everything below was written before the bench session and is kept as a reference procedure.
+Perform checks **without a Li-ion cell installed** and with a current-limited
 lab supply (start at 3.3 V / 50 mA limit for logic tests). The board's stock firmware is
 assumed to be present until the custom firmware ticket is ready.
 

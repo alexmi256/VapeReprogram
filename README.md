@@ -175,6 +175,7 @@ REA 7.2.0 / Ghidra 12.2 analysis of the stock firmware is documented under
 - [`docs/analysis/pinmap.md`](docs/analysis/pinmap.md) — GPIO pin roles, peripheral/register map, confidence levels
 - [`docs/analysis/display.md`](docs/analysis/display.md) — 7-pin charlieplex display matrix, 40-LED shadow buffer, 7-segment font, icon flag mapping
 - [`docs/analysis/firmware-stock.md`](docs/analysis/firmware-stock.md) — boot/main loop, switch/puff gating, heater PWM, battery/charging logic, sleep/wake, watchdog
+- [`docs/analysis/software-guide.md`](docs/analysis/software-guide.md) — firmware development guide: RAM map, toolchain, FMC flashing, WDT/sleep/SWD pitfalls, example images, BMS notes
 - [`docs/analysis/bench-plan.md`](docs/analysis/bench-plan.md) — bench checks to confirm output-to-`O1..O4` mapping, display artwork, and supervision inputs
 - [`docs/analysis/bms-spec.md`](docs/analysis/bms-spec.md) — draft BMS/continuous-output state machine and protection thresholds
 
