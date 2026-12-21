@@ -57,7 +57,7 @@ The build script verifies the stock dump SHA-256 (`958cfc…11b`) before patchin
 Target wiring is the same as the dump setup: `SCK` -> SWCLK, `DAT` -> SWDIO, `GND`/`BAT-` ->
 GND, `VDD`/`BAT+` -> 3.3 V. OpenOCD has no CMS32F0301 flash driver, so `flash_fmc.py`
 drives the FMC controller (`0x49800000`) directly over SWD with the same sequence as the
-vendor CMS32F030 FLM (clock setup, `FMCLOCK=0x66995A69`, chip erase, word program) while
+vendor CMS32F030 FLM (clock setup, `FMCLOCK=0x55AA6699`, chip erase, word program) while
 feeding the stock watchdog. It then reads back all 64 KB and compares hashes.
 
 ```bash
@@ -73,3 +73,8 @@ same script (`--image dumps/flash_main_0x00000000_64k.bin`) if needed.
 
 Do not run the flash script until the user explicitly confirms the write; the repository
 `AGENTS.md` requires that confirmation and a verified backup.
+
+**Verified on hardware:** the image was flashed over the ST-Link on `alex-um780` with
+`flash_fmc.py --yes`; OpenOCD read back all 65,536 bytes matching the image SHA-256 above,
+and the running firmware was confirmed halted in the stub loop (`PC=0x404C`) with
+`P0.1`, `P0.5`, `P2.5`, `P4.6` configured as outputs and all driven high.
