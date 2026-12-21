@@ -167,6 +167,27 @@ Power-cycle `3.3V` (or wake the board) while the script polls; it halts the core
 
 ---
 
+## Reverse-Engineering Analysis & Roadmap
+
+REA 7.2.0 / Ghidra 12.2 analysis of the stock firmware is documented under
+[`docs/analysis/`](docs/analysis/):
+
+- [`docs/analysis/pinmap.md`](docs/analysis/pinmap.md) — GPIO pin roles, peripheral/register map, confidence levels
+- [`docs/analysis/display.md`](docs/analysis/display.md) — 7-pin charlieplex display matrix, 40-LED shadow buffer, 7-segment font, icon flag mapping
+- [`docs/analysis/firmware-stock.md`](docs/analysis/firmware-stock.md) — boot/main loop, switch/puff gating, heater PWM, battery/charging logic, sleep/wake, watchdog
+- [`docs/analysis/bench-plan.md`](docs/analysis/bench-plan.md) — bench checks to confirm output-to-`O1..O4` mapping, display artwork, and supervision inputs
+- [`docs/analysis/bms-spec.md`](docs/analysis/bms-spec.md) — draft BMS/continuous-output state machine and protection thresholds
+
+Issue roadmap: [#1 pin map](https://github.com/alexmi256/VapeReprogram/issues/1) ·
+[#2 display matrix](https://github.com/alexmi256/VapeReprogram/issues/2) ·
+[#3 stock firmware analysis](https://github.com/alexmi256/VapeReprogram/issues/3) ·
+[#4 toolchain/flash](https://github.com/alexmi256/VapeReprogram/issues/4) ·
+[#5 BMS/continuous-output firmware](https://github.com/alexmi256/VapeReprogram/issues/5) ·
+[#6 bench verification](https://github.com/alexmi256/VapeReprogram/issues/6) ·
+[#7 BMS spec](https://github.com/alexmi256/VapeReprogram/issues/7)
+
+---
+
 ## Additional Photos
 
 More teardown and enclosure reference images are stored in [`docs/images/`](docs/images/) (EXIF-stripped):
