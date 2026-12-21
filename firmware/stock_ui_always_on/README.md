@@ -12,7 +12,10 @@ an active position (state 1 or 2), without requiring the airflow sensor or stock
    - nonzero (switch on in either mode): sets `GPIO0DOSET=0x22`, `GPIO2DOSET=0x20`,
      `GPIO4DOSET=0x40` → `P0.1`, `P0.5`, `P2.5`, `P4.6` high;
    - zero (switch off): sets the corresponding `GPIOxDOCLR` bits → all four low.
-   It then calls the original stock `FUN_00001d28` and returns.
+   In the active state the hook returns immediately and skips stock `FUN_00001d28`
+   (inactivity auto-sleep: without the airflow sensor it would blank the display and
+   reconfigure the GPIOs as inputs after ~4 s). In the off state it calls the original
+   stock `FUN_00001d28` unchanged, preserving stock switch-off sleep.
 2. **TIMER0 PWM ISR disabled** — vector slot 35 at `0x008C` now points to an injected stub
    at `0x4100` that only writes `TIMER0ICLR=1` and returns, so the stock PWM ISR cannot
    toggle or clear the outputs.
@@ -25,7 +28,8 @@ an active position (state 1 or 2), without requiring the airflow sensor or stock
 ## Behavior
 
 - Switch in either active position: all `O1..O4` pads are continuously at battery voltage
-  relative to `G`. The airflow sensor (`P1.6`), puff timeout and PWM duty are irrelevant.
+  relative to `G`, and the stock UI/display stays awake (inactivity sleep is skipped). The
+  airflow sensor (`P1.6`), puff timeout and PWM duty are irrelevant.
 - Switch in the off/middle position: stock behavior — hook drives outputs low; stock UI goes
   off and stock deep-sleep logic still runs (display/UI/BMS/charging logic is unchanged).
 - Display and battery/status UI are running the original stock code again.

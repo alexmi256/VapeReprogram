@@ -3,10 +3,12 @@
  *
  * - main_hook runs once per stock main-loop iteration (wired into the
  *   existing `bl FUN_00001d28` call site at 0x1EA2). When the stock slide
- *   switch is in either active position (*0x200000AA != 0), it drives all
- *   four heater gate-drive outputs high; when switch state is 0 (off) it
- *   drives them low. It then calls the original stock sleep routine 0x1D28
- *   unchanged, so display/UI/BMS/charging and switch-off sleep remain stock.
+ *   stock switch is in either active position (*0x200000AA != 0), it drives all
+ *   four heater gate-drive outputs high and skips the stock inactivity/sleep
+ *   routine (0x1D28), because without the airflow sensor that routine
+ *   auto-sleeps after ~4 s and blanks the display. When switch state is 0
+ *   (off) it drives them low and calls stock 0x1D28 unchanged, so switch-off
+ *   sleep remains stock.
  *
  * - timer_isr_stub replaces the stock TIMER0 PWM ISR via vector slot 35.
  *   It just acknowledges the TIMER0 interrupt and returns, so stock PWM
@@ -41,7 +43,10 @@ main_hook:
     ldr     r0, =0x54000030
     movs    r1, #0x40              @ P4.6
     str     r1, [r0]
-    b       .Lcall_sleep
+    @ While the switch is active, do NOT call stock FUN_00001d28: with the
+    @ airflow sensor absent it would auto-sleep after its activity timeout
+    @ (blank display + 0x18D0 turns the gate pins back into inputs).
+    pop     {r4, pc}
 
 .Loff:
     @ Off: force all four outputs low via GPIOxDOCLR
