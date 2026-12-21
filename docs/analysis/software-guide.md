@@ -169,6 +169,7 @@ controller directly over SWD (based on the vendor CMS32F030 FLM algorithm):
 | --- | --- | --- |
 | `firmware/always_on` | Minimal prototype: stock init then stub at `0x4000`; disables IRQs/TIMER0, drives all four outputs high forever, feeds watchdog. No display/UI/sleep/BMS; SWD stays alive. | `43c2bd11e52ca62dc727703efef05ceaa498b349220520c5684ec28a4a63b8f3` |
 | `firmware/stock_ui_always_on` | Stock-preserving variant: UI/display/switch/BMS/charging/sleep intact. `main` hook at `0x1EA2` calls `0x4000`, forces four outputs high when switch != 0 and skips `0x1D28` while active; off clears outputs and calls stock sleep. TIMER0 vector 35 -> ack-only stub at `0x4100`; GPIO-clear stores in `0x1EB4` and `0x3354` NOPed. **Currently flashed on the board.** | `7ad7a943bd0c07ebdb39b4a6ebe28201c73c87b736600a54241ee964dcf15d96` |
+| `firmware/stock_ui_bottom_blank` | Same as above, plus when switch is **bottom** (state 1) the hook zeroes the 5-byte display shadow buffer every loop (display dark, outputs still on); top (state 2) leaves stock UI/display running; middle/off unchanged. | `5ef9641ae2477f07b054d11823cce0984fe897ef24612e9559ae99b0a0232d54` |
 | `firmware/bench_test` | Temporary mailbox-controlled test firmware: display mode 0 blank / 1 single bit / 2 raw shadow bytes / 3 live switch state; per-output mask; raw GPIO/ADC readback via mailbox at `0x20000400`. | `ca41a2aa20ad75086a465ffac4131cac040e2b5a02e93c30104b6a1a11a09272` |
 
 ## 9. Designing a software BMS / continuous-output firmware
