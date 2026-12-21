@@ -1,0 +1,18 @@
+# Local Python virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# IDE / editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Downloaded binary CMSIS packs (keep .pdsc metadata)
+packs/*.pack
+
+# Uncomment below if you prefer not to publish raw stock firmware dumps publicly:
+# dumps/*.bin
