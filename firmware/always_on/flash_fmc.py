@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Flash an always-on image to CMS32F0301 (FDY011-V1.0R) via OpenOCD + FMC.
 
-OpenOCD's generic flash driver has no CMS32F0301 support, so this script drives the
-FPB/FMC controller (base 0x49800000) directly through the SWD memory-mapped debug
-access, using the same register sequence as the vendor CMS32F030 FLM algorithm:
+OpenOCD has no CMS32F0301 flash driver, so this script drives the FMC controller
+(base 0x49800000) directly through SWD memory-mapped debug access. The register
+sequence matches the vendor CMS32F030 FLM algorithm:
 
-  FMCLOCK = 0x66995A69
+  FMCLOCK = 0x55AA6699
   FMCCMD  = 6 (erase chip), 2 (program word)
   FMCADR  = flash address (word aligned)
   FMCDAT  = word
-  FMCCON bit5 = busy
 
-It also performs the FLM's SYSCON oscillator/clock setup and feeds the stock
-watchdog periodically while the core is halted.
+Stock firmware leaves the FMC APB clock gate off in SYSCON.APBCKEN (0x5000000C);
+the script scans for the FMC clock bit and turns it on, verifies FMCLOCK reads 1,
+and test-programs one unused word (0x5000) before erasing anything. If that test
+fails, the stock image is left intact and the target is left halted for inspection.
 
 DESTRUCTIVE: requires --yes and explicit user approval before running.
 """
@@ -64,62 +65,136 @@ def make_script(image: bytes, verify_path: Path) -> str:
 echo "CMS32F0301 FMC flash: {nwords} words ({nwords * 4} bytes)"
 init
 halt 500
+echo "FLASH_CONNECTED"
 
-# Clock/oscillator setup copied from vendor FLM oscint()
-mww 0x50000024 0x00020000
-sleep 2
-mww 0x50000020 0x0001ffff
-sleep 2
-mww 0x50000020 0x00020006
-sleep 2
-mww 0x50000024 0x0001fffe
-sleep 2
-
-# Unlock flash controller (FMCLOCK)
-mww 0x49800010 0x66995a69
-sleep 2
-
-# Feed stock watchdog once before long operation
-mww 0x47800500 0x55aa6699
-mww 0x47800014 0x55aa55aa
-mww 0x47800500 0
-
-# Erase chip (FMCCMD=6) and wait
-mww 0x4980000c 0x00000006
-sleep 1000
-
-# Feed watchdog again
-mww 0x47800500 0x55aa6699
-mww 0x47800014 0x55aa55aa
-mww 0x47800500 0
-
-set words {{
-{word_lines}
+proc feed_wdt {{}} {{
+  mww 0x47800500 0x55aa6699
+  mww 0x47800014 0x55aa55aa
+  mww 0x47800500 0
 }}
-set addr 0
-set count 0
-foreach w $words {{
-  mww 0x49800004 $addr
-  mww 0x49800008 $w
-  mww 0x4980000c 0x00000002
-  sleep 1
-  incr addr 4
-  incr count
-  if {{($count % 64) == 0}} {{
-    mww 0x47800500 0x55aa6699
-    mww 0x47800014 0x55aa55aa
-    mww 0x47800500 0
+feed_wdt
+
+# Extend the stock watchdog timeout while the core is halted (stock sets LOAD=2500).
+mww 0x47800500 0x55aa6699
+mww 0x47800004 0xffffffff
+mww 0x47800014 0x55aa55aa
+mww 0x47800500 0
+mem2array wdtload 32 0x47800004 1
+echo "WDTLOAD [format 0x%08x $wdtload(0)]"
+
+mem2array apb 32 0x5000000c 1
+set apbv $apb(0)
+set goodapb $apbv
+echo "APBCKEN_INITIAL [format 0x%08x $apbv]"
+mem2array clk 32 0x50000020 2
+echo "CLKCON [format 0x%08x $clk(0)] CLKSEL [format 0x%08x $clk(1)]"
+mem2array fmcbefore 32 0x49800000 5
+echo "FMC_BEFORE [format 0x%08x $fmcbefore(0)] [format 0x%08x $fmcbefore(4)]"
+
+# Try the FMC unlock key on the stock APB clock state first.
+mww 0x49800010 0x55aa6699
+sleep 2
+mem2array fm 32 0x49800010 1
+set fmok [expr {{$fm(0) == 1}}]
+if {{$fmok == 1}} {{ echo "FMCLOCK_OK_NOAPB" }}
+
+# If that failed, find the SYSCON APBCKEN bit that clocks the FMC block.
+if {{$fmok == 0}} {{
+  for {{set b 0}} {{$b < 32}} {{incr b}} {{
+    if {{$fmok == 1}} {{ break }}
+    feed_wdt
+    set mask [expr {{1 << $b}}]
+    if {{($apbv & $mask) == 0}} {{
+      mww 0x5000000c [expr {{$apbv | $mask}}]
+      mww 0x49800010 0x55aa6699
+      sleep 1
+      mem2array fm 32 0x49800010 1
+      if {{$fm(0) == 1}} {{
+        set fmok 1
+        set goodapb [expr {{$apbv | $mask}}]
+        echo "FMCLOCK_OK_APB_BIT $b"
+      }}
+    }}
   }}
 }}
-sleep 100
 
-# Read back full 64 KB flash for host-side comparison, then reset into new image
-dump_image {{{verify_path}}} 0x00000000 0x10000
-sleep 50
-mww 0xE000ED0C 0x05fa0004
-sleep 100
-shutdown
+if {{$fmok == 0}} {{
+  # Last try: enable all APB clock gates at once.
+  mww 0x5000000c 0xffffffff
+  mww 0x49800010 0x55aa6699
+  sleep 2
+  mem2array fm 32 0x49800010 1
+  if {{$fm(0) == 1}} {{
+    set fmok 1
+    echo "FMCLOCK_OK_APB_ALL"
+  }}
+}}
+
+if {{$fmok == 0}} {{
+  echo "FLASH_ABORT_FMCLOCK [format 0x%08x $fm(0)]"
+  shutdown
+}} else {{
+  # Non-destructive test: program one unused erased word at 0x5000.
+  echo "TEST_PROGRAM_5000"
+  mww 0x49800004 0x00005000
+  mww 0x49800008 0x12345678
+  mww 0x4980000c 0x00000002
+  sleep 10
+  mem2array tw 32 0x00005000 1
+  set twv $tw(0)
+  echo "TESTWORD [format 0x%08x $twv]"
+  if {{$twv != 0x12345678}} {{
+    echo "FLASH_ABORT_PROGRAM [format 0x%08x $twv]"
+    shutdown
+  }} else {{
+    echo "PROGRAM_PATH_OK"
+    feed_wdt
+    mww 0x4980000c 0x00000006
+    for {{set i 0}} {{$i < 20}} {{incr i}} {{
+      sleep 50
+      feed_wdt
+    }}
+    echo "ERASE_DONE"
+
+    set words {{
+{word_lines}
+    }}
+    set addr 0
+    set count 0
+    foreach w $words {{
+      mww 0x49800004 $addr
+      mww 0x49800008 $w
+      mww 0x4980000c 0x00000002
+      sleep 1
+      incr addr 4
+      incr count
+      if {{($count % 16) == 0}} {{ feed_wdt }}
+    }}
+    echo "PROGRAM_DONE"
+    feed_wdt
+    sleep 50
+    dump_image {{{verify_path}}} 0x00000000 0x10000
+    echo "DUMP_DONE"
+    shutdown
+  }}
+}}
 """
+
+
+def reset_target() -> None:
+    """Restart the target after verification (SYSRESETREQ via AIRCR)."""
+    cmd = OPENOCD_BASE + [
+        "-c", "init",
+        "-c", "halt 500",
+        "-c", "mww 0xE000ED0C 0x05fa0004",
+        "-c", "sleep 100",
+        "-c", "shutdown",
+    ]
+    try:
+        subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       timeout=15)
+    except Exception as exc:  # best effort
+        print(f"Reset command note: {exc}", file=sys.stderr)
 
 
 def main() -> int:
@@ -172,6 +247,16 @@ def main() -> int:
             print(last_out[-2000:], file=sys.stderr)
             return 1
 
+        # Print diagnostic lines from the OpenOCD script.
+        for line in last_out.splitlines():
+            if any(tag in line for tag in ("APBCKEN", "CLKCON", "FMC_", "FMCLOCK", "WDTLOAD",
+                                            "TEST", "PROGRAM_PATH", "ERASE_", "PROGRAM_DONE",
+                                            "DUMP_", "FLASH_ABORT")):
+                print(line, flush=True)
+
+        if "FLASH_ABORT" in last_out:
+            print(last_out[-4000:], file=sys.stderr)
+            return 1
         if not verify_path.exists():
             print("OpenOCD finished without a verify dump.", file=sys.stderr)
             print(last_out[-4000:], file=sys.stderr)
@@ -179,6 +264,7 @@ def main() -> int:
         readback = verify_path.read_bytes()
         if readback == image:
             print(f"Flash verified OK ({len(image)} bytes, sha256={digest}).")
+            reset_target()
             return 0
         # Show first mismatch address.
         for i, (a, b) in enumerate(zip(readback, image)):
@@ -186,6 +272,7 @@ def main() -> int:
                 print(f"Verify mismatch at 0x{i:04X}: flash={a:02x} expected={b:02x}",
                       file=sys.stderr)
                 break
+        print(last_out[-4000:], file=sys.stderr)
         return 1
 
 
