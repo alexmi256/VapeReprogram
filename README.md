@@ -205,6 +205,11 @@ four coil gate outputs are forced high continuously while the slide switch is in
 position by a small main-loop hook, with the stock PWM ISR neutralised and stock output-clear
 stores NOPed. Use this one if the display/battery indicator should keep working like stock.
 
+[`firmware/stock_ui_bottom_blank/`](firmware/stock_ui_bottom_blank/) is the same stock-UI
+always-on firmware, except the display shadow buffer is zeroed while the switch is in the
+**bottom** position (outputs stay on, stock UI/BMS still runs). Switch **top** keeps the full
+stock battery/liquid display. Switch middle remains stock off/sleep.
+
 [`firmware/bench_test/`](firmware/bench_test/) is a temporary mailbox-controlled test firmware
 (display bit walking, per-output driving, raw GPIO/ADC readback over SWD) used to confirm the
 display and output mappings now recorded in `docs/analysis/`.
