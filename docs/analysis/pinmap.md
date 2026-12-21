@@ -45,6 +45,26 @@ CMSIS SVD register names; field semantics below are **inferred** from use):
 mode bits encode `(IANY, ITYPE, IVAL)` in a small lookup table at `0x0468`; modes 2/5/6/7 are
 used for the configured interrupt inputs.
 
+## Board pads and test points (from PCB photos + silkscreen)
+
+Observed on `docs/images/pcb_back_testpads.jpg`, `pcb_front_components.jpg`, and the
+assembled photo. Silkscreen code: `FDY011-V1.0R`, `2024/7/15`, `E090`.
+
+| Location | Pads / markings | Notes |
+| --- | --- | --- |
+| Back, top edge under the metal shield/tab | Row of solder joints labelled `O1`..`O4` and `G` (photo/vision can make `O2`/`O3` look like `02`/`03`) | Coil/output pads and ground returns; `O1..O4` are the high-side switched heater outputs and the intended ESP32 power take-off points. Which MCU pin drives each `O` pad is still TBD (bench plan §1) |
+| Back, middle-left | `VDD`, `SE`, `GND` round pads | Airflow-sensor interface; `SE` is the sensor signal (likely `P1.6`), sensor is removed in this instance |
+| Back, lower-left | `BAT-` (small flat pad + large domed joint) | Negative cell terminal |
+| Back, lower-center | `SCK`, `DAT` flat round pads | SWD clock/data (used with `GND` and `VDD`/`3V3` for ST-Link) |
+| Back, lower-center-right | `5V` flat round pad plus USB-C footprint pads | USB-C 5 V input / charger side |
+| Back, lower-right | `BAT+` large domed joint | Positive cell terminal |
+| Front | 7 vertical silver pads with amber adhesive = display FPC ribbon | The 7 display lines to `P3.0/1/2/4/5/6` + `P4.3` |
+| Front | Unlabelled SMD pads around USB-C, small passives, and the mounting holes | Component/connector landings, not dedicated test points |
+| Both sides | Numerous vias and 4 corner mounting holes | Structural/routing; do not count as test pads |
+
+No other labelled test pads are visible. `O1..O4`/`G` and `BAT+`/`BAT-`/`5V` are the only
+power/output pads available for a battery or ESP32 harness; `GND`/`G` are the return points.
+
 ## Interrupt vectors actually populated
 
 | Vector | Handler | Role (derived) |
