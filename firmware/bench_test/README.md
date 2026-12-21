@@ -9,7 +9,7 @@ for clocks/GPIO/SysTick, then replaces the main loop with a test loop. **Tempora
 | Word | Offset | Meaning |
 | --- | --- | --- |
 | 0 | `0x00` | magic `0x54455354` written by firmware |
-| 1 | `0x04` | display mode: `0` blank, `1` single global bit, `2` raw 5-byte shadow from words 3..7 |
+| 1 | `0x04` | display mode: `0` blank, `1` single global bit, `2` raw 5-byte shadow from words 3..7, `3` live switch state (`1`=top/P2.1 high, `2`=middle/both low, `3`=bottom, `4`=both high; bottom digits show raw P2.1/P2.2) |
 | 2 | `0x08` | bit index 0..39 for mode 1 |
 | 3..7 | `0x0C..0x1C` | raw shadow bytes 0..4 (low 8 bits each) for mode 2 |
 | 8 | `0x20` | output mask: bit0=`P0.1`, bit1=`P0.5`, bit2=`P2.5`, bit3=`P4.6` |

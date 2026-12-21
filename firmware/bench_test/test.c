@@ -6,7 +6,9 @@
  *
  * Mailbox at 0x20000400 (32-bit words):
  *   [0]  magic        0x54455354 written by firmware
- *   [1]  disp_mode    0=blank, 1=single global bit (arg 0..39), 2=raw 5 bytes in [3..7]
+ *   [1]  disp_mode    0=blank, 1=single global bit (arg 0..39), 2=raw 5 bytes in [3..7],
+ *                    3=live switch position (1=top,2=middle,3=bottom,4=both-high)
+ *                    (mode 3 is the default at boot for live switch testing)
  *   [2]  disp_arg     bit index for mode 1
  *   [3..7] raw shadow bytes 0..4 (low 8 bits each) for mode 2
  *   [8]  out_mask     bit0=P0.1, bit1=P0.5, bit2=P2.5, bit3=P4.6
@@ -68,7 +70,7 @@ void test_main(void) {
     GPIO4_DOCLR = 0x40u;
 
     MB[0] = 0x54455354u;
-    MB[1] = 0;
+    MB[1] = 3;
     MB[2] = 0;
     MB[8] = 0;
     MB[9] = 0;
@@ -85,6 +87,20 @@ void test_main(void) {
             write_shadow_single(arg);
         } else if (mode == 2) {
             for (i = 0; i < 5; i++) SHADOW[i] = (uint8_t)MB[3 + i];
+        } else if (mode == 3) {
+            uint32_t raw = GPIO2_DI;
+            uint32_t b1 = (raw >> 1) & 1u;   /* P2.1 */
+            uint32_t b2 = (raw >> 2) & 1u;   /* P2.2 */
+            uint8_t top;
+            if (b1 && !b2) top = 0x06;       /* "1" = top */
+            else if (!b1 && !b2) top = 0x5B; /* "2" = middle */
+            else if (!b1 && b2) top = 0x4F;  /* "3" = bottom */
+            else top = 0x66;                 /* "4" = both high */
+            SHADOW[0] = 0;
+            SHADOW[1] = top;
+            SHADOW[2] = b1 ? 0x06 : 0x3F;    /* raw P2.1 (1/0) */
+            SHADOW[3] = b2 ? 0x06 : 0x3F;    /* raw P2.2 (1/0) */
+            SHADOW[4] = 0;
         }
 
         m = MB[8] & 0xFu;
