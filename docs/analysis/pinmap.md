@@ -52,7 +52,7 @@ assembled photo. Silkscreen code: `FDY011-V1.0R`, `2024/7/15`, `E090`.
 
 | Location | Pads / markings | Notes |
 | --- | --- | --- |
-| Back, top edge under the metal shield/tab | Row of solder joints labelled `O1`..`O4` and `G` (photo/vision can make `O2`/`O3` look like `02`/`03`) | Coil/output pads and ground returns; `O1..O4` are the high-side switched heater outputs and the intended ESP32 power take-off points. Which MCU pin drives each `O` pad is still TBD (bench plan §1) |
+| Back, top edge under the metal shield/tab | Row of solder joints labelled `O1`..`O4` and `G` (photo/vision can make `O2`/`O3` look like `02`/`03`) | Coil/output pads and ground returns; `O1..O4` are the high-side switched heater outputs and the intended ESP32 power take-off points. Bench-confirmed mapping: `P0.1→O1`, `P4.6→O2`, `P2.5→O3`, `P0.5→O4` |
 | Back, middle-left | `VDD`, `SE`, `GND` round pads | Airflow-sensor interface; `SE` is the sensor signal (likely `P1.6`), sensor is removed in this instance |
 | Back, lower-left | `BAT-` (small flat pad + large domed joint) | Negative cell terminal |
 | Back, lower-center | `SCK`, `DAT` flat round pads | SWD clock/data (used with `GND` and `VDD`/`3V3` for ST-Link) |
@@ -96,12 +96,12 @@ See [`display.md`](display.md) for the exact anode/cathode matrix.
 Each is toggled by the Timer0 ISR `0x0BB8..0x0D98` (set via `DOSET`, clear via `DOCLR`) as one
 of four PWM channels. Stock polarity: pin **high** turns the channel on.
 
-| Pin | Channel | On window (phase counter `*0x20000029`, 0..99) | Reset in `0x3354` |
-| --- | --- | --- | --- |
-| `P0.1` | A | ON while `phase < *0x2000003E` | not forced low there (driven by ISR) |
-| `P4.6` | B | ON while `phase >= 100 - *0x2000003F` | `GPIO4 DOCLR = 0x40` |
-| `P2.5` | C | ON while `phase < *0x20000040` | `GPIO2 DOCLR = 0x20` |
-| `P0.5` | D | ON while `phase >= 100 - *0x20000041` | `GPIO0 DOCLR = 0x20` |
+| Pin | Channel | Pad | On window (phase counter `*0x20000029`, 0..99) | Reset in `0x3354` |
+| --- | --- | --- | --- | --- |
+| `P0.1` | A | `O1` | ON while `phase < *0x2000003E` | not forced low there (driven by ISR) |
+| `P4.6` | B | `O2` | ON while `phase >= 100 - *0x2000003F` | `GPIO4 DOCLR = 0x40` |
+| `P2.5` | C | `O3` | ON while `phase < *0x20000040` | `GPIO2 DOCLR = 0x20` |
+| `P0.5` | D | `O4` | ON while `phase >= 100 - *0x20000041` | `GPIO0 DOCLR = 0x20` |
 
 The duty thresholds `*0x2000003E..41` are computed by `FUN_00001EB4`:
 `duty = clamp(((360000 / battery_mV) ** 2) / 100, 0, 100)` — a constant-power feed-forward
@@ -109,8 +109,11 @@ that raises duty as battery voltage falls. `*0x2000002E` is a status/mode bitfie
 by `0x1628`/`0x3354` and read by the UI; `*0x2000002F` holds its previous value;
 `*0x2000002D` is the "heating enabled" flag consumed by `0x1EB4`.
 
-Mapping of these four MCU pins to physical pads `O1`..`O4` / coil leads is **unknown from the
-firmware** and must be confirmed by board continuity (see [`bench-plan.md`](bench-plan.md)).
+Bench-confirmed pad mapping (2026-12-21, `firmware/bench_test` driving one pin at a time and
+measuring `O1..O4` vs `G`): `P0.1 → O1`, `P4.6 → O2`, `P2.5 → O3`, `P0.5 → O4`. With the
+board powered only from ST-Link 3.3 V, the active pad measured ~2.6 V (the board rail itself
+sags/reads ~2.79 V via the stock ADC); with the Li-ion cell connected it follows battery
+voltage (previously measured ~3.7 V).
 
 ### Heater supervision inputs — observed behaviour, hardware purpose unknown
 
@@ -142,8 +145,12 @@ State stored at `*0x200000AA`:
 | `1` | low | high | one detent (direction relative to board silkscreen unknown) |
 | `2` | high | (any; typically low) | other detent; selects the "boost" path in the UI and faster e-liquid accounting |
 
-The state machine defaults to `2` whenever `P2.1` is high. The physical "up/down" orientation
-was not determined from firmware.
+The state machine defaults to `2` whenever `P2.1` is high. Bench observation (2026-12-21):
+physical **bottommost** position read `P2.1=0, P2.2=1` (state 1); physical **topmost**
+position read `P2.1=1, P2.2=0` (state 2). A static reading with the switch in the middle
+detent still showed `P2.1=0, P2.2=1` in the bench test firmware; stock off/sleep behavior in
+the middle detent should be re-verified with the stock-UI firmware (the stock code requires
+both bits low for state 0).
 
 ### Puff / airflow sensor input — `P1.6` — high confidence
 

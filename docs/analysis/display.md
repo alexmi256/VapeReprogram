@@ -88,9 +88,19 @@ Leading tens digit is blanked (byte = `0x00`) when the value is below 10. If a p
 (after taking `value % 100` for the tens/units digits). In all other cases bits 7 of bytes
 0..3 are 0.
 
-> Note: the exact physical LED for each digit byte's bit 7 is not yet mapped to artwork.
-> Possible roles are per-digit decimal point / extra segment or indicator LEDs; see
-> §5. The four digit byte bit-7 LEDs are global bits 7, 15, 23 and 31.
+**Bench-confirmed (2026-12-21):** the display has two 3-digit "100-capable" rows. The leading
+"1" of each row is formed from the two digit-byte bit-7 LEDs:
+
+| Global bit | Shadow location | Physical LED |
+| --- | --- | --- |
+| 7 | byte 0 bit 7 | top row leading "1" — **top segment** |
+| 15 | byte 1 bit 7 | top row leading "1" — **bottom segment** |
+| 23 | byte 2 bit 7 | bottom row leading "1" — **top segment** |
+| 31 | byte 3 bit 7 | bottom row leading "1" — **bottom segment** |
+
+So a value of `100` sets both bit-7s on a row, lighting both segments of the leading `1`.
+Byte 0/1 are the top (battery) row and byte 2/3 are the bottom (liquid) row; bench test with
+top `12` / bottom `34` confirmed tens = byte 0/2, units = byte 1/3.
 
 ### Icon byte (`byte 4`) and flag mapping
 
@@ -113,6 +123,24 @@ Byte 4 **bits 1, 2 and 6** (global bits 33, 34, 38) are never set by `FUN_000025
 by the all-on `0x4000` test). Their physical LEDs are only reachable by writing the shadow
 buffer directly or by a custom builder.
 
+**Bench-confirmed icon mapping (2026-12-21, `firmware/bench_test` single-bit walk):**
+
+| Global bit | Byte 4 bit | Physical LED |
+| --- | --- | --- |
+| 32 | 0 | lightning bolt (top/battery readout) |
+| 33 | 1 | top `%` symbol |
+| 34 | 2 | bottom `%` symbol |
+| 35 | 3 | rocket — top row, left |
+| 36 | 4 | rocket — top row, right |
+| 37 | 5 | rocket — bottom row, right |
+| 38 | 6 | liquid droplet (bottom readout) |
+| 39 | 7 | rocket — bottom row, left |
+
+The four rockets are global bits 35 (top-left), 36 (top-right), 37 (bottom-right) and
+39 (bottom-left). `FUN_000025C4` maps flags bits 4,5,6,7 to byte-4 bits {4,3,5,7} = rockets
+{36,35,37,39}, so flags `0xFF` lights all four rockets + bolt + both `%` + droplet, while
+`0x9F` omits byte-4 bits 5 and 7 (rockets 37 and 39).
+
 Current UI flag values observed in `0x1018`:
 
 | Flags | Meaning in code |
@@ -124,24 +152,19 @@ Current UI flag values observed in `0x1018`:
 | `0x0F` | battery + liquid digits + icon 32 |
 | `0x0D` | battery digits + icon 32 (flags bit 3 ignored) |
 
-### Behavioural hypothesis for the icons (inferred, needs bench confirmation)
+### Icon behavior (confirmed mapping in the table above)
 
 The board has 4 rocket icons plus the `%`, droplet and bolt symbols shown on the display
-overlay/photo. The firmware only exposes **5** independently controllable icon bits in byte 4
-plus four digit-byte bit-7 LEDs (normally used for the `100%` overflow):
+overlay/photo. The firmware exposes **8** byte-4 bits; `FUN_000025C4` controls bits 0,3,4,5,7
+(global 32,35,36,37,39) via flags, while byte-4 bits 1,2,6 (global 33,34,38) are not reachable
+through normal flags (only all-on). Switch-state-dependent calls differ between `0x9F` and `0xFF`: the two extra bits are
+`flags` bits 5 and 6 → byte-4 bits 5 and 7 (rockets 37 and 39), so state 1 shows two rockets
+and state 2 shows four rockets, with byte-4 bit 0 (bit 32, lightning bolt) as the common
+status icon.
 
-- Switch-state-dependent calls differ between `0x9F` and `0xFF`: the two extra bits are
-  `flags` bits 5 and 6 → byte-4 bits 5 and 7. If the four rockets are the four `flags`
-  bits 4..7 → byte-4 bits {4, 3, 5, 7}, then state 1 shows 2 rockets and state 2 shows 4
-  rockets, while `flags` bit 2 (byte-4 bit 0) is the common power/charge/status icon.
-- This is consistent with the user observation that the 3-position switch changes the number
-  of rockets shown, but the physical mapping of the four rocket LEDs and the
-  `%`/droplet/bolt icons across global bits 7, 15, 23, 31, 32, 35, 36, 37, 39 is **not yet
-  confirmed**.
-- An SRAM snapshot captured while halted (`dumps/sram_0x20000000_8k.bin`) shows the shadow
-  buffer at `0x200000EE` as `00 3F BF BF FF` (byte 0 blank, byte 1 digit `0`, bytes 2-3
-  digit `0` with bit 7, byte 4 all ones) — useful as a known starting point for bench
-  experiments.
+An SRAM snapshot captured while halted (`dumps/sram_0x20000000_8k.bin`) shows the shadow
+buffer at `0x200000EE` as `00 3F BF BF FF` (byte 0 blank, byte 1 digit `0`, bytes 2-3
+digit `0` with bit 7, byte 4 all ones).
 
 ## 4. Display UI state machine (`0x1018..0x15E0`)
 
@@ -154,17 +177,10 @@ plus four digit-byte bit-7 LEDs (normally used for the `100%` overflow):
   state 2), plus shorter status displays (`0x0F`/`0x0D`) in charging/inactive paths.
 - On entry to the off/sleep path (`0x1D28`), `0x25C4(0,0,0x8000)` blanks the display.
 
-## 5. Bench procedure to finish the mapping
+## 5. Bench mapping (completed 2026-12-21)
 
-Because the firmware's logical bit order does not reveal which diffuser icon sits over which
-LED, verify physically:
-
-1. Power the board from a current-limited 3.3 V supply with SWD attached and a firmware
-   that can write arbitrary shadow bytes (or halt and patch SRAM `0x200000EE..F2` while
-   keeping SysTick running).
-2. Write a walking-1 pattern across bits 0..39 (one bit at a time) and record which position
-   lights. This confirms the matrix in §2 and identifies each digit segment, digit position,
-   and icon.
-3. Specifically identify global bits 7, 15, 23, 31 (digit byte bit-7s) and 32..39 (icon
-   byte) against the rockets / `%` / droplet / lightning silk artwork.
-4. Record the result back into this document and adjust the `FUN_000025C4` flag table.
+Performed with `firmware/bench_test` (mailbox-controlled shadow-buffer writer, stock SysTick
+display scan). Results are in the tables above: bits 32..39 icons, bits 7/15/23/31 leading
+"1" segments, bytes 0/1 top row, bytes 2/3 bottom row. If the matrix in §2 needs re-checking,
+write mode 1 (single global bit) or mode 2 (raw 5-byte shadow) to mailbox word 1 at
+`0x20000400`.
