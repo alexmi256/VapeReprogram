@@ -86,7 +86,7 @@ mww 0x47800500 0
 
 # Erase chip (FMCCMD=6) and wait
 mww 0x4980000c 0x00000006
-sleep 400
+sleep 1000
 
 # Feed watchdog again
 mww 0x47800500 0x55aa6699
@@ -113,8 +113,11 @@ foreach w $words {{
 }}
 sleep 100
 
-# Read back full 64 KB flash for host-side comparison
+# Read back full 64 KB flash for host-side comparison, then reset into new image
 dump_image {{{verify_path}}} 0x00000000 0x10000
+sleep 50
+mww 0xE000ED0C 0x05fa0004
+sleep 100
 shutdown
 """
 
